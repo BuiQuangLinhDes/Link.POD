@@ -1,0 +1,54 @@
+TRIỂN KHAI GIAO DIỆN SELLER LÊN GITHUB PAGES
+
+1. Trên máy Windows, giải nén gói và cài Node.js 24 trở lên. Trong thư mục chứa server.mjs, mở pages-settings.json. Điền origin của trang seller, ví dụ {"sellerOrigin":"https://ten-github.github.io"} (thay tên thật, không thêm /Link-POD hoặc dấu / cuối). Nếu đổi cấu hình này, khởi động lại chương trình.
+2. Chạy Start-Link-POD.cmd, mở link quản trị localhost in trong cửa sổ, lưu folder sản phẩm và thử một đơn tại máy. Cổng 8787 dành cho bản nội bộ và quản trị.
+3. Trên cùng máy, cài và đăng nhập Tailscale. Mở PowerShell, chạy: tailscale funnel 8788
+   Nếu được yêu cầu, bật Funnel theo hướng dẫn hiện trên màn hình. Chỉ chuyển cổng 8788 dành cho seller. Dừng Funnel cũ đang chuyển đến cổng 8787 trước khi dùng cấu hình mới.
+4. Sao chép URL HTTPS Funnel và điền vào docs/config.js, ví dụ window.LINK_POD_API = "https://ten-may.ten-mang.ts.net"; thay bằng URL thật. Đây là địa chỉ dịch vụ công khai. Giữ link quản trị, settings.sqlite và token ở máy Windows.
+5. Cách dùng với mọi gói GitHub có Pages cho kho công khai: tạo một repo Public riêng cho giao diện (ví dụ Link-POD). Upload nguyên thư mục docs vào repo, kiểm tra có docs/index.html và docs/config.js. Mã nguồn máy chủ có thể quản lý ở repo Private riêng. Nếu tài khoản hỗ trợ Pages trên repo Private cũng có thể dùng một repo riêng tư chứa cả dự án và xuất bản từ docs.
+6. Trong repo giao diện: Settings → Pages → Build and deployment → Source: Deploy from a branch → chọn main và /docs → Save. Chờ xuất bản, lấy link Visit site và gửi seller. Seller chỉ cần trình duyệt.
+7. Dùng điện thoại qua 4G mở link GitHub Pages, thử một mã Napkin, tải ảnh, tra PNG và thử Note sau khi đã cấu hình bot. Khi có lỗi kết nối, kiểm tra hai cửa sổ chạy, URL trong docs/config.js và origin trong pages-settings.json. Sau khi sửa docs/config.js, commit lại lên GitHub.
+8. Đầu giờ mở chương trình và chạy Funnel 8788. Cuối giờ Ctrl+C trong hai cửa sổ. GitHub vẫn hiển thị giao diện khi máy tắt. Link Funnel và website seller công khai, người có mã đơn có thể tra ảnh. Cổng seller chỉ phục vụ tra cứu, tải ảnh, nhóm xuất file, Dropbox và gửi Note. Quản trị trên localhost:8787.
+
+LINK.POD — YÊU CẦU VÀ BÀN GIAO BẢN WINDOWS
+
+1. Mục tiêu
+Seller tra đơn qua trình duyệt. Máy Windows chứa file chạy website và trả trực tiếp ảnh từ ổ cứng. Bản này dùng Node.js 24 trở lên, thư viện có sẵn của Node và SQLite cục bộ. Không cần Python, npm install, Cloudflare, R2 hoặc tải folder lên mạng. Mã nguồn trong ZIP có thể được mở và chỉnh sửa từ tài khoản ChatGPT khác.
+
+2. Khởi động
+• Cài Node.js 24 trở lên từ https://nodejs.org rồi giải nén toàn bộ ZIP vào một thư mục.
+• Nhấp đúp Start-Link-POD.cmd. Mỗi lần khởi động máy, mở lại file này để chạy website. Giữ cửa sổ chương trình mở và máy không ngủ khi seller sử dụng.
+• Dùng đường dẫn “Quan tri tren may nay” trong cửa sổ trên chính máy Windows. Khóa quản trị được tạo trong lần chạy đầu. Chỉ gửi đường dẫn “Seller” cho seller.
+• Tại Quản trị → Thư mục trên máy Windows, dán đường dẫn đầy đủ cho từng sản phẩm rồi bấm Lưu thư mục. Ví dụ D:\DonHang\Napkin và D:\DonHang\Romper. Có thể để trống sản phẩm chưa dùng. Sau khi lưu có thể đóng tab quản trị.
+• Seller cùng mạng dùng http://<IP-máy-chủ>:8787/. Nếu Windows hỏi quyền truy cập mạng, cho phép chương trình trên mạng riêng đang dùng. Với seller ngoài văn phòng, dùng địa chỉ VPN riêng có thể truy cập máy chủ qua cổng 8787. Gói này không cấp tên miền, VPN hoặc đường link Internet công khai.
+• Nhấn Ctrl+C trong cửa sổ chương trình để dừng. Khi chạy lại bằng cùng tài khoản Windows, cấu hình và khóa được sử dụng lại.
+
+3. Thương hiệu và giao diện
+Link.POD, dòng “by BuiQuangLinhDes”, tiêu đề “Hành trình trở thành vua POD”. Giao diện tiếng Việt tông tím, logo LinhDesign, favicon vuông trắng hơi bo góc, người que chạy và nút Telegram liên hệ @BuiQuangLinhDes. Seller dùng bản thử không cần tài khoản. Năm nút chọn sản phẩm, Napkin chọn mặc định.
+
+4. Tra cứu trên ổ cứng
+• Napkin: Tìm mockup, Yêu cầu xuất file, Note. Tìm ảnh JPG, JPEG, PNG hoặc WebP có dấu hiệu mockup trong tên file hoặc thư mục. Ví dụ 4246615057\export\4246615057 - mock.jpg hoặc 4246615057\mockups\front.png. File thiết kế “- png.png” trong export và file in Beve.tif không phải mockup.
+• Romper, Poster, Ornaments và Other: chỉ Tìm PNG. Ví dụ 4246615057.png hoặc 4246615057\export\design.png.
+• Mỗi lần tra, máy chủ quét thư mục tương ứng và thư mục con theo mã đơn. File mới, file đã sửa hoặc xóa được phản ánh khi tra lại. Chọn thư mục chuyên dùng của từng dòng sản phẩm để giới hạn phạm vi quét. Nút tải giữ tên file gốc.
+• Thử sau cài đặt: đặt mock.jpg trong Napkin\4246615057\export và design.png trong Romper\4246615057\export. Tra cùng mã ở hai mục, mở và tải từng ảnh. Thay ảnh rồi tra lại từ máy seller.
+
+5. Telegram
+Napkin dùng hai nhóm độc lập. Nhóm xuất file nhận mã đơn qua thao tác copy và mở Telegram Desktop. Có nút mở Telegram và mục sao chép nhiều mã: giữ thứ tự, bỏ trùng, giữ số 0 đầu, mỗi mã một dòng. Seller tự dán và gửi.
+Note lưu cục bộ theo mã đơn, bot gửi loại sản phẩm, mã đơn và nội dung vào nhóm Note. Lưu link nhóm Note rồi nhập Chat ID hoặc @username của nhóm và token từ BotFather. Thêm bot vào nhóm, cho phép gửi tin và bấm Kết nối bot. Trang seller báo kết quả, không hiện nút mở nhóm Note. Nếu đã lưu nhưng chưa gửi được, kiểm tra cấu hình và gửi lại.
+
+6. Dropbox (tùy chọn)
+Chỉ cần khi muốn tra thêm trên Dropbox. Tại trang quản trị localhost, mở Kết nối Dropbox API, sao chép Redirect URI hiển thị (mặc định http://localhost:8787/drop-callback) vào ứng dụng Dropbox. Bật files.metadata.read, sharing.read, sharing.write. Điền app key, app secret và đường dẫn Dropbox cho từng sản phẩm, bấm kết nối và cấp quyền. Link.POD tìm đúng mã trong thư mục đã chỉ định, ưu tiên thư mục tên trùng mã; bốn nhóm ngoài Napkin chỉ trả link PNG. Kết quả Dropbox có biểu tượng riêng. Tra file trên ổ cứng hoạt động độc lập.
+
+7. Cấu trúc và dữ liệu
+docs/ — giao diện seller cho GitHub Pages.
+pages-settings.json — origin của GitHub Pages được phép gọi API.
+Start-Link-POD.cmd — điểm khởi động Windows.
+server.mjs — HTTP, đọc thư mục, trả file, kiểm tra quyền quản trị, SQLite.
+src/classify.mjs — quy tắc phân loại ảnh và nhận mã đơn.
+src/integrations.mjs — Telegram và Dropbox.
+src/page.html, src/app.js — giao diện seller và quản trị.
+src/logo.png, src/favicon.ico — nhận diện thương hiệu.
+Mặc định dữ liệu quản trị, khóa và lịch sử Note nằm trong %LOCALAPPDATA%\Link.POD\settings.sqlite. Khi cần sao lưu hoặc chuyển máy, dừng chương trình, sao chép thư mục dữ liệu riêng tư, chuyển các thư mục ảnh rồi cập nhật lại đường dẫn. Không gửi file settings.sqlite cho seller hoặc đính kèm khi chia sẻ mã nguồn. Gói mã nguồn không mang theo khóa, cấu hình hoặc lịch sử của website cũ.
+
+8. Bàn giao sang tài khoản ChatGPT khác
+Đính kèm ZIP và tài liệu này rồi yêu cầu: “Dùng mã nguồn đính kèm làm chuẩn khi sửa Link.POD. Đây là website chạy trên máy Windows và đọc trực tiếp ổ cứng. Giữ luồng seller, Telegram và Dropbox theo tài liệu bàn giao. Trả lại gói Windows có thể giải nén chạy khi hoàn tất.” Không cần tạo Site trên tài khoản mới để chạy bản Windows.
