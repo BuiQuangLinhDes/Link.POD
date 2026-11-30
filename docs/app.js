@@ -43,7 +43,7 @@ async function copyOrders(openGroup){
 el('copyBatch').onclick=()=>copyOrders(false);
 el('sendBatch').onclick=()=>copyOrders(true);
 let seq=0;
-el('search').onsubmit=async e=>{e.preventDefault();const product=el('product').querySelector(':checked').value;const id=++seq,box=el('results');box.textContent='Đang tìm…';try{const order=el('order').value;void loadDropResults(order,product,id);const r=await api('/find/'+order+'?product='+product);if(!r.ok)throw Error();const names=await r.json();if(id!==seq)return;box.replaceChildren();if(!names.length)box.textContent=product==='Napkin'?'Chưa có mockup cho mã đơn này.':'Chưa có file PNG cho mã đơn này.';for(const {name:n,url} of names){const img=new Image(),a=document.createElement('a');img.src=backend+url;a.href=img.src+'&download=1';img.alt=n;a.className='btn';a.download=n;a.textContent='Tải '+n;box.append(img,a)}}catch{if(id===seq)box.textContent='Máy chủ chưa phản hồi. Vui lòng thử lại trong giờ làm việc.'}};
+el('search').onsubmit=async e=>{e.preventDefault();const product=el('product').querySelector(':checked').value;const id=++seq,box=el('results');box.textContent='Đang tìm…';try{const order=el('order').value;void loadDropResults(order,product,id);const r=await api('/find/'+order+'?product='+product);if(!r.ok)throw Error();const names=await r.json();if(id!==seq)return;box.replaceChildren();if(!names.length)box.textContent=product==='Napkin'?'Chưa có mockup cho mã đơn này.':['Romper','Ornaments'].includes(product)?'Chưa tìm thấy ảnh theo định dạng đã chọn cho mã đơn này.':'Chưa có file PNG cho mã đơn này.';for(const {name:n,url} of names){const img=new Image(),a=document.createElement('a');img.src=backend+url;a.href=img.src+'&download=1';img.alt=n;a.className='btn';a.download=n;a.textContent='Tải '+n;box.append(img,a)}}catch{if(id===seq)box.textContent='Máy chủ chưa phản hồi. Vui lòng thử lại trong giờ làm việc.'}};
 el('noteOpen').onclick=()=>{
   el('notice').textContent='';el('retry').hidden=true;
   const box=el('noteBox');box.hidden=!box.hidden;
@@ -70,8 +70,9 @@ el('submitNote').onclick=async()=>{
 };
 
 function showProductActions(){
- const napkin=el('product').querySelector(':checked').value==='Napkin';
- el('searchAction').textContent=napkin?'Tìm mockup':'Tìm PNG';
+ const product=el('product').querySelector(':checked').value;
+ const napkin=product==='Napkin';
+ el('searchAction').textContent=napkin?'Tìm mockup':['Romper','Ornaments'].includes(product)?'Tìm ảnh':'Tìm PNG';
  for(const action of ['request','noteOpen','batchPanel'])el(action).hidden=!napkin;
  el('noteBox').hidden=true;el('noteOpen').setAttribute('aria-expanded','false');
 }
