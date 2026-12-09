@@ -43,7 +43,7 @@ async function copyOrders(openGroup){
 el('copyBatch').onclick=()=>copyOrders(false);
 el('sendBatch').onclick=()=>copyOrders(true);
 let seq=0;
-el('search').onsubmit=async e=>{e.preventDefault();const product=el('product').querySelector(':checked').value;const id=++seq,box=el('results');box.textContent='Đang tìm…';try{const order=el('order').value;dropBox.replaceChildren();if(/^\d{1,32}$/.test(order))void loadDropResults(order,product,id);const r=await api('/find/'+order+'?product='+product);if(!r.ok)throw Error();const names=await r.json();if(id!==seq)return;box.replaceChildren();if(!names.length)box.textContent='Chưa tìm thấy ảnh phù hợp trong thư mục '+product+'.';for(const {name:n,url} of names){const img=new Image(),a=document.createElement('a');img.src=backend+url;a.href=img.src+'&download=1';img.alt=n;a.className='btn';a.download=n;a.textContent='Tải '+n;box.append(img,a)}}catch{if(id===seq)box.textContent='Máy chủ chưa phản hồi. Vui lòng thử lại trong giờ làm việc.'}};
+el('search').onsubmit=async e=>{e.preventDefault();const product=el('product').querySelector(':checked').value;const id=++seq,box=el('results');box.textContent='Đang tìm…';try{const order=el('order').value;void loadDropResults(order,product,id);const r=await api('/find/'+order+'?product='+product);if(!r.ok)throw Error();const names=await r.json();if(id!==seq)return;box.replaceChildren();if(!names.length)box.textContent=product==='Napkin'?'Chưa có mockup cho mã đơn này.':'Chưa có file PNG cho mã đơn này.';for(const {name:n,url} of names){const img=new Image(),a=document.createElement('a');img.src=backend+url;a.href=img.src+'&download=1';img.alt=n;a.className='btn';a.download=n;a.textContent='Tải '+n;box.append(img,a)}}catch{if(id===seq)box.textContent='Máy chủ chưa phản hồi. Vui lòng thử lại trong giờ làm việc.'}};
 el('noteOpen').onclick=()=>{
   el('notice').textContent='';el('retry').hidden=true;
   const box=el('noteBox');box.hidden=!box.hidden;
@@ -70,14 +70,8 @@ el('submitNote').onclick=async()=>{
 };
 
 function showProductActions(){
- const product=el('product').querySelector(':checked').value;
- const napkin=product==='Napkin';
- const input=el('order');
- input.inputMode=napkin?'numeric':'text';
- input.pattern=napkin?'[0-9]{1,32}':'[A-Za-z0-9][A-Za-z0-9._\\-]{0,95}';
- input.placeholder=napkin?'Ví dụ 4253408559':product==='Poster'?'Ví dụ LINHRP405':'Ví dụ 4253408559 hoặc LINHRP405';
- document.querySelector('label[for="order"]').textContent=napkin?'Mã đơn hàng':product==='Poster'?'SKU':'Mã đơn hoặc SKU';
- el('searchAction').textContent=napkin?'Tìm mockup':'Tìm ảnh';
+ const napkin=el('product').querySelector(':checked').value==='Napkin';
+ el('searchAction').textContent=napkin?'Tìm mockup':'Tìm PNG';
  for(const action of ['request','noteOpen','batchPanel'])el(action).hidden=!napkin;
  el('noteBox').hidden=true;el('noteOpen').setAttribute('aria-expanded','false');
 }
