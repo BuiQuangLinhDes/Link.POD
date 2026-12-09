@@ -1,2 +1,2 @@
 // Điền địa chỉ HTTPS do Tailscale Funnel cung cấp.
-window.LINK_POD_API = "http://127.0.0.1:8788";
+window.LINK_POD_API = "http://100.123.218.83:8787";
