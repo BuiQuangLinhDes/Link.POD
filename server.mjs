@@ -28,7 +28,11 @@ if(!store.get('admin'))store.put('admin',randomBytes(32).toString('hex'));
 const port=Number(process.env.PORT||8787),key=store.get('admin').text();
 const categories=['Napkin','Romper','Poster','Ornaments','Other'];
 const authorized=req=>req.headers.get('authorization')==='Bearer '+key;
-const roots=()=>store.get('roots')?.json()||{};
+const savedRoots=()=>store.get('roots')?.json()||{};
+const rootList=product=>{const value=savedRoots()[product];return(Array.isArray(value)?value:[value]).filter(x=>typeof x==='string'&&x)};
+const roots=()=>Object.fromEntries(categories.map(product=>[product,rootList(product)]));
+const defaultTypes=['png','jpg'];
+const searchTypes=()=>{const value=store.get('search-types')?.json();return Array.isArray(value)?value:defaultTypes};
 const assets=new Map([['/',['page.html','text/html;charset=utf-8']],['/app.js',['app.js','text/javascript;charset=utf-8']],['/logo.png',['logo.png','image/png']],['/favicon.ico',['favicon.ico','image/x-icon']]]);
 async function* walk(dir){
   for(const entry of await fs.readdir(dir,{withFileTypes:true})){
@@ -37,8 +41,15 @@ async function* walk(dir){
     else if(entry.isFile())yield file;
   }
 }
-function eligible(root,file,product){
-  return classify(path.relative(path.dirname(root),file).split(path.sep).join('/'),product);
+function eligible(root,file,product,types){
+  return classify(path.relative(path.dirname(root),file).split(path.sep).join('/'),product,types);
+}
+function matchesTerm(relative,term){
+  return /^\d{1,32}$/.test(term)?false:relative.toLocaleLowerCase().includes(term.toLocaleLowerCase());
+}
+function isAllowedType(file,types){
+  const ext=path.extname(file).slice(1).toLowerCase();
+  return types.includes(ext==='jpeg'?'jpg':ext);
 }
 async function route(req){
   const u=new URL(req.url),p=u.pathname;
@@ -49,29 +60,50 @@ async function route(req){
     if(req.method!=='PUT')return new Response(null,{status:405});
     const values=await req.json(),next={};
     for(const product of categories){
-      const dir=values[product];if(!dir)continue;
-      try{if(!path.isAbsolute(dir)||!(await fs.stat(dir)).isDirectory())throw Error();next[product]=await fs.realpath(dir)}
-      catch{return new Response('Không mở được thư mục '+product,{status:400})}
+      const dirs=(Array.isArray(values[product])?values[product]:[values[product]]).map(x=>typeof x==='string'?x.trim():'').filter(Boolean);
+      if(dirs.length>2)return new Response('Mỗi sản phẩm được lưu tối đa hai thư mục.',{status:400});
+      next[product]=[];
+      for(const dir of dirs){
+        try{if(!path.isAbsolute(dir)||!(await fs.stat(dir)).isDirectory())throw Error();next[product].push(await fs.realpath(dir))}
+        catch{return new Response('Không mở được thư mục '+product,{status:400})}
+      }
     }
     store.put('roots',JSON.stringify(next));return new Response(null,{status:204});
   }
-  const lookup=p.match(/^\/(find|file)\/(\d{1,32})$/);
+  if(p==='/search-types'){
+    if(!authorized(req))return new Response(null,{status:403});
+    if(req.method==='GET')return Response.json(searchTypes());
+    if(req.method!=='PUT')return new Response(null,{status:405});
+    const values=await req.json();
+    if(!Array.isArray(values)||!values.length||values.some(x=>!['png','jpg','webp'].includes(x)))return new Response(null,{status:400});
+    const next=[...new Set(values)];store.put('search-types',JSON.stringify(next));return new Response(null,{status:204});
+  }
+  const lookup=p.match(/^\/(find|file)\/([A-Za-z0-9_-]{1,64})$/);
   if(lookup){
-    const [,action,order]=lookup,product=u.searchParams.get('product'),root=roots()[product];
+    const [,action,order]=lookup,product=u.searchParams.get('product'),dirs=roots()[product],types=searchTypes();
     if(!categories.includes(product))return new Response(null,{status:400});
-    if(!root)return action==='find'?Response.json([]):new Response(null,{status:404});
+    if(!dirs.length)return action==='find'?Response.json([]):new Response(null,{status:404});
     if(action==='find'){
-      const hits=[];for await(const file of walk(root)){
-        const match=eligible(root,file,product);if(match.id!==order||!match.target)continue;
-        const params=new URLSearchParams({product,f:path.relative(root,file)});
-        hits.push({name:path.basename(file),url:'/file/'+order+'?'+params});
+      const hits=[],seen=new Set();
+      for(let rootIndex=0;rootIndex<dirs.length;rootIndex++){
+        const root=dirs[rootIndex];
+        for await(const file of walk(root)){
+          if(seen.has(file)||!isAllowedType(file,types))continue;
+          const match=/^\d{1,32}$/.test(order)?eligible(root,file,product,types):{id:matchesTerm(path.relative(root,file).split(path.sep).join('/'),order)?order:null,target:true};
+          if(match.id!==order||!match.target)continue;
+          seen.add(file);
+          const params=new URLSearchParams({product,r:String(rootIndex),f:path.relative(root,file)});
+          hits.push({name:path.basename(file),url:'/file/'+order+'?'+params});
+        }
       }
       return Response.json(hits);
     }
+    const rootIndex=Number(u.searchParams.get('r')||0),root=dirs[rootIndex];if(!root)return new Response(null,{status:404});
     const file=await fs.realpath(path.resolve(root,u.searchParams.get('f')||'.')).catch(()=>null);
     if(!file)return new Response(null,{status:404});
     const rel=path.relative(root,file);
-    if(!rel||rel==='..'||rel.startsWith('..'+path.sep)||path.isAbsolute(rel)||eligible(root,file,product).id!==order)return new Response(null,{status:404});
+    const matches=/^\d{1,32}$/.test(order)?eligible(root,file,product,types).id===order:matchesTerm(rel.split(path.sep).join('/'),order);
+    if(!rel||rel==='..'||rel.startsWith('..'+path.sep)||path.isAbsolute(rel)||!isAllowedType(file,types)||!matches)return new Response(null,{status:404});
     const stat=await fs.stat(file);if(!stat.isFile())return new Response(null,{status:404});
     const handle=await fs.open(file,'r');return new Response(Readable.toWeb(handle.createReadStream()),{headers:{'content-type':'image/'+path.extname(file).slice(1).toLowerCase().replace(/^jpg$/,'jpeg'),'content-length':String(stat.size),...(u.searchParams.has('download')?{'content-disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(path.basename(file))}:{})}});
   }
@@ -86,7 +118,7 @@ function handle(sellerOnly){return async(incoming,out)=>{
     if(sellerOnly){
       const pathname=new URL(incoming.url,'http://localhost').pathname;
       const action=method==='OPTIONS'?incoming.headers['access-control-request-method']:method;
-      const allowed=action==='POST'?pathname==='/note':action==='GET'&&(pathname==='/group'||/^\/(find|file|dropbox)\/\d{1,32}$/.test(pathname));
+      const allowed=action==='POST'?pathname==='/note':action==='GET'&&(pathname==='/group'||/^\/(find|file|dropbox)\/[A-Za-z0-9_-]{1,64}$/.test(pathname));
       if(!allowed||!sellerOrigin||(origin&&origin!==sellerOrigin)||(action==='POST'&&origin!==sellerOrigin))return out.writeHead(403).end();
       out.setHeader('Vary','Origin');
       if(origin===sellerOrigin)out.setHeader('Access-Control-Allow-Origin',origin);

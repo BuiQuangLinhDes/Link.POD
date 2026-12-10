@@ -81,25 +81,27 @@ async function dropRoute(req,env,u){
     return new Response('Đã kết nối Dropbox. Bạn có thể đóng tab này và quay lại trang quản trị.',{headers:{'content-type':'text/plain;charset=utf-8'}});
   }
   const order=u.pathname.slice('/dropbox/'.length),product=u.searchParams.get('product');
-  if(!/^\d{1,32}$/.test(order)||!kinds.includes(product))return new Response(null,{status:400});
+  if(!/^(?:\d{1,32}|[A-Za-z0-9_-]{1,64})$/.test(order)||!kinds.includes(product))return new Response(null,{status:400});
   const root=cfg.paths?.[product];if(!root||!cfg.refresh)return Response.json({links:[]});
   const token=await exchange({grant_type:'refresh_token',refresh_token:cfg.refresh,client_id:cfg.app,client_secret:cfg.secret});
   async function api(method,args){
     const r=await fetch('https://api.dropboxapi.com/2/'+method,{method:'POST',headers:{Authorization:'Bearer '+token.access_token,'Content-Type':'application/json'},body:JSON.stringify(args)});
     if(!r.ok)throw Error();return r.json();
   }
-  let page=await api('files/search_v2',{query:order,options:{path:root,filename_only:true,max_results:100}});
-  const matches=new Map(),exact=new RegExp('(^|[^0-9])'+order+'([^0-9]|$)');
+  let page=await api('files/search_v2',{query:order,options:{path:root,filename_only:numeric,max_results:100}});
+  const matches=new Map(),numeric=/^\d{1,32}$/.test(order),exact=new RegExp('(^|[^0-9])'+order+'([^0-9]|$)');
   for(let i=0;;i++){
     for(const m of page.matches||[]){
       const item=m.metadata?.metadata;
-      if(item?.path_lower?.startsWith(root.toLowerCase()+'/')&&exact.test(item.name))matches.set(item.path_lower,item);
+      const relative=item?.path_lower?.startsWith(root.toLowerCase()+'/')?item.path_lower.slice(root.length+1):'';
+      const nameMatches=item&&(numeric?exact.test(item.name):relative.includes(order.toLocaleLowerCase()));
+      if(item?.path_lower?.startsWith(root.toLowerCase()+'/')&&nameMatches)matches.set(item.path_lower,item);
     }
     if(!page.has_more)break;
     if(i>=4)return Response.json({message:'Có quá nhiều kết quả Dropbox. Hãy thu hẹp thư mục sản phẩm trong quản trị.'});
     page=await api('files/search/continue_v2',{cursor:page.cursor});
   }
-  const found=[...matches.values()],folders=found.filter(m=>m['.tag']==='folder'&&m.name===order);
+  const found=[...matches.values()],folders=found.filter(m=>m['.tag']==='folder'&&(numeric?m.name===order:m.path_lower.slice(root.length+1).toLocaleLowerCase().includes(order.toLocaleLowerCase())));
   let candidates=folders.length?folders:found;
   if(product!=='Napkin'){
     const pngs=new Map(found.filter(m=>m['.tag']==='file'&&/\.png$/i.test(m.name)).map(m=>[m.path_lower,m]));

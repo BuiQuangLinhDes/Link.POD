@@ -1,12 +1,13 @@
-export function classify(path,product){
-  const pieces=path.split('/'), name=pieces.pop(), ext=name.match(/\.(jpe?g|png|webp)$/i);
-  if(!ext)return {};
+export function classify(path,product,extensions=['png']){
+  const pieces=path.split('/'),name=pieces.pop(),ext=name.match(/\.(jpe?g|png|webp)$/i);
+  const allowed=new Set(extensions.map(x=>x.toLowerCase()));
+  const normalized=ext?.[1].toLowerCase()==='jpeg'?'jpg':ext?.[1].toLowerCase();
+  if(!ext||!allowed.has(normalized))return {};
   const folderId=[...pieces].reverse().map(p=>p.match(/^#?(\d{1,32})$/)?.[1]).find(Boolean);
   if(product!=='Napkin'){
-    if(ext[1].toLowerCase()!=='png')return {folderId};
     const fileId=name.match(/^#?(\d{1,32})(?=\D|$)/)?.[1];
     const id=folderId||fileId;
-    if(!id)return {issue:'Thiếu mã đơn trong tên file PNG hoặc thư mục'};
+    if(!id)return {issue:'Thiếu mã đơn trong tên file hoặc thư mục'};
     const relative=folderId?pieces.slice(pieces.findLastIndex(p=>p===id||p==='#'+id)+1):[];
     const target=fileId===id&&!relative.length&&!name.startsWith('#')?name:id+' - '+[...relative,name].join('_');
     return {id,target};

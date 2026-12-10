@@ -41,7 +41,7 @@ async function copyOrders(openGroup){
 el('copyBatch').onclick=()=>copyOrders(false);
 el('sendBatch').onclick=()=>copyOrders(true);
 let seq=0;
-el('search').onsubmit=async e=>{e.preventDefault();const product=el('product').querySelector(':checked').value;const id=++seq,box=el('results');box.textContent='Đang tìm…';try{const order=el('order').value;void loadDropResults(order,product,id);const r=await fetch('/find/'+order+'?product='+product);if(!r.ok)throw Error();const names=await r.json();if(id!==seq)return;box.replaceChildren();if(!names.length)box.textContent=product==='Napkin'?'Chưa có mockup cho mã đơn này.':'Chưa có file PNG cho mã đơn này.';for(const {name:n,url} of names){const img=new Image(),a=document.createElement('a');a.href=img.src=url;img.alt=n;a.className='btn';a.download=n;a.textContent='Tải '+n;box.append(img,a)}}catch{if(id===seq)box.textContent='Không thể tra cứu. Hãy thử lại.'}};
+el('search').onsubmit=async e=>{e.preventDefault();const product=el('product').querySelector(':checked').value;const id=++seq,box=el('results');box.textContent='Đang tìm…';try{const order=el('order').value.trim(),query=encodeURIComponent(order);void loadDropResults(order,product,id);const r=await fetch('/find/'+query+'?product='+encodeURIComponent(product));if(!r.ok)throw Error();const names=await r.json();if(id!==seq)return;box.replaceChildren();if(!names.length)box.textContent='Không tìm thấy file phù hợp với từ khóa này.';for(const {name:n,url} of names){const img=new Image(),a=document.createElement('a');a.href=img.src=url;img.alt=n;a.className='btn';a.download=n;a.textContent='Tải '+n;box.append(img,a)}}catch{if(id===seq)box.textContent='Không thể tra cứu. Hãy thử lại.'}};
 el('noteOpen').onclick=()=>{
   el('notice').textContent='';el('retry').hidden=true;
   const box=el('noteBox');box.hidden=!box.hidden;
@@ -61,8 +61,9 @@ el('botSave').onclick=async()=>{
 };
 let draft={};
 el('submitNote').onclick=async()=>{
-  const order=el('order').value,note=el('noteText').value.trim(),status=el('noteStatus');
+  const order=el('order').value.trim(),note=el('noteText').value.trim(),status=el('noteStatus');
   if(!el('order').reportValidity())return;
+  if(!/^\d{1,32}$/.test(order)){status.textContent='Gửi note cần mã đơn chỉ gồm chữ số.';return}
   if(!note){status.textContent='Nhập nội dung cần sửa.';el('noteText').focus();return}
   const product=el('product').querySelector(':checked').value;
   if(order!==draft.order||note!==draft.note||product!==draft.product)draft={order,note,product,id:crypto.randomUUID()};
@@ -103,7 +104,7 @@ el('product').addEventListener('change',()=>dropBox.replaceChildren());
 async function loadDropResults(order,product,id){
  dropBox.textContent='Đang tìm trên Dropbox…';
  try{
-  const r=await fetch('/dropbox/'+order+'?product='+product);if(!r.ok)throw Error();
+  const r=await fetch('/dropbox/'+encodeURIComponent(order)+'?product='+encodeURIComponent(product));if(!r.ok)throw Error();
   const data=await r.json();if(seq!==id)return;dropBox.replaceChildren();
   if(data.message)dropBox.textContent=data.message;
   for(const file of data.links||[]){
@@ -133,10 +134,13 @@ el('connectDrop').onclick=()=>configureDrop(true);
 
 if(key){
   fetch('/roots',{headers}).then(r=>r.json()).then(roots=>{
-    for(const p of categories)el('local'+p).value=roots[p]||'';
+    for(const p of categories){const folders=Array.isArray(roots[p])?roots[p]:roots[p]?[roots[p]]:[];el('local'+p).value=folders[0]||'';el('local'+p+'2').value=folders[1]||''}
   }).catch(()=>el('diskStatus').textContent='Chưa đọc được cấu hình.');
+  fetch('/search-types',{headers}).then(r=>r.json()).then(types=>{for(const type of ['png','jpg','webp'])el('format'+type[0].toUpperCase()+type.slice(1)).checked=types.includes(type)}).catch(()=>{});
   el('saveLocal').onclick=async()=>{
-    const roots=Object.fromEntries(categories.map(p=>[p,el('local'+p).value.trim()]));
-    try{const r=await fetch('/roots',{method:'PUT',headers,body:JSON.stringify(roots)});if(!r.ok)throw Error(await r.text());el('diskStatus').textContent='Đã lưu thư mục trên máy chủ.'}catch(e){el('diskStatus').textContent=e.message}
+    const roots=Object.fromEntries(categories.map(p=>[p,[el('local'+p).value.trim(),el('local'+p+'2').value.trim()].filter(Boolean)]));
+    const types=['png','jpg','webp'].filter(type=>el('format'+type[0].toUpperCase()+type.slice(1)).checked);
+    if(!types.length){el('diskStatus').textContent='Chọn ít nhất một định dạng file.';return}
+    try{const [r,t]=await Promise.all([fetch('/roots',{method:'PUT',headers,body:JSON.stringify(roots)}),fetch('/search-types',{method:'PUT',headers,body:JSON.stringify(types)})]);if(!r.ok)throw Error(await r.text());if(!t.ok)throw Error('Không lưu được lựa chọn định dạng.');el('diskStatus').textContent='Đã lưu thư mục và định dạng tìm kiếm.'}catch(e){el('diskStatus').textContent=e.message}
   };
 }
